@@ -1,1 +1,2 @@
 Lessons learned
+- when declaring parameters with data buses, the word "parameter" is case-sensitive and needs to be all lowercase
