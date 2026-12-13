@@ -18,5 +18,66 @@ Lessons learned
 -Depth=8; ADDR_WIDTH = 3; 
 - pointer vs addresses
   -pointers have the extra bit only to generate teh empty and full flags, which the "sliced" addresses drop the bit to actually index the memory array
+⭐ Nonblocking assignments (<=), the most important lesson
+
+At every clock edge, the right-hand side of every <= is sampled using the values from just before the edge. Only then are all the left-hand sides updated, all at once.
+Because of that, the order of the lines doesn't matter. Swapping lines, or splitting them into separate always blocks, gives the same result.
+With blocking =, line order does matter, which is why clocked logic uses <=.
+When the FIFO is full, a read and a write can hit the same slot on the same edge. The read gets the old word, because it was sampled before the write landed.
+Both always blocks see the same flag values at a given edge: the values from before that edge.
+
+Full/empty flag logic
+
+My original full was (wptr == rptr) && (wrap bits differ). Those two conditions contradict each other, so full could never be 1.
+The first half of that full condition was the whole empty condition. A FIFO can't be both full and empty, so full was stuck at 0.
+General check: if two conditions joined by && look at the same bits, ask whether they can both be true at once.
+The address bits answer "same slot?" and the wrap bit answers "same lap?"
+Empty: same slot, same lap.
+Full: same slot, and the writer is one lap ahead.
+The wrap bit means nothing by itself. It only means something when the two pointers' wrap bits are compared.
+
+The wrap bit and depth
+
+$clog2 rounds up, and it only sets how many bits the pointer has. A counter rolls over at 2^bits, not at Depth.
+With a power-of-2 depth, plain +1 rollover works. With any other depth (for example 6), the pointers run into slots that don't exist and the flags break.
+There are three ways to handle depth:
+Allow only power-of-2 depths.
+Use an occupancy counter.
+Wrap the pointers explicitly at Depth - 1. I chose this one.
+Explicit wrap rules:
+Normal step: the address goes up by 1 and the wrap bit stays the same. +1 is safe here because the address is below Depth - 1, so it can't carry into the wrap bit.
+At Depth - 1: the address goes back to 0 and the wrap bit flips. I built that value with a concatenation: {~ptr[MSB], {ADDR_WIDTH{1'b0}}}.
+The bit width doesn't stop the pointer at the last real slot. The logic does, like a 12-hour clock going from 12 back to 1.
+Depth must be at least 2. $clog2(1) = 0 would give a zero-width address.
+
+Multiple drivers
+
+Each reg should be assigned in only one always block.
+When two blocks both assign counter on the same edge, both sample the same old value. One update is lost (5 becomes 6 or 4, never 5), and Vivado reports a multi-driven net error.
+Whichever block owns a register has to see every event that changes it.
+The counter approach also needs to increment and decrement, handle a read and a write on the same edge, and be reset. If it isn't reset, it's X in simulation and the flags break.
+
+Reset
+
+The signal name, the if condition, the comments and the board wiring all have to agree on polarity.
+Basys 3 buttons are active-high. An active-low reset wired straight to a button keeps the design in reset until you press the button.
+I chose an active-high reset checked with if(reset), so a button can drive it directly.
+
+Timing behavior
+
+full and empty are combinational (assign), so they update right after the pointers change, with no extra clock edge.
+Read latency is 1 clock. Raise rd_en in cycle N and the word shows up on dout in cycle N+1. dout holds that word until the next successful read.
+Full, with both enables high: the read goes through and the write is blocked. The word on din is dropped unless the producer notices full and holds it.
+Empty, with both enables high: the read is blocked, because the new word only lands at the end of that edge.
+There's no "null" in hardware. Memory always holds some value: old stale data, or X in simulation.
+When the FIFO is empty, the read address isn't necessarily 0. It can be any slot where the two pointers meet.
+
+Parameterization and Verilog syntax
+
+Don't hard-code widths. Use [Width-1:0] so the parameters actually work.
+^ is XOR. ** is the power operator.
+[0:N] has N+1 entries.
+A reg initializer in a declaration has to be a constant. A wire declared with = is a continuous connection.
+A wire can't be assigned inside an always block. Change the reg it comes from instead.
 
 
