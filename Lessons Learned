@@ -20,11 +20,12 @@ Lessons learned
   -pointers have the extra bit only to generate teh empty and full flags, which the "sliced" addresses drop the bit to actually index the memory array
 ⭐ Nonblocking assignments (<=), the most important lesson
 
-At every clock edge, the right-hand side of every <= is sampled using the values from just before the edge. Only then are all the left-hand sides updated, all at once.
-Because of that, the order of the lines doesn't matter. Swapping lines, or splitting them into separate always blocks, gives the same result.
-With blocking =, line order does matter, which is why clocked logic uses <=.
-When the FIFO is full, a read and a write can hit the same slot on the same edge. The read gets the old word, because it was sampled before the write landed.
-Both always blocks see the same flag values at a given edge: the values from before that edge.
+- At every clock edge, the right-hand side of every <= is sampled using the values from just before the edge. Only then are all the left-hand sides updated, all at once.
+- Because of that, the order of the lines doesn't matter. Swapping lines, or splitting them into separate always blocks, gives the same result.
+- With blocking =, line order does matter, which is why clocked logic uses <=.
+
+- When the FIFO is full, a read and a write can hit the same slot on the same edge. The read gets the old word, because it was sampled before the write landed.
+- Both always blocks see the same flag values at a given edge: the values from before that edge.
 
 Full/empty flag logic
 
@@ -75,8 +76,6 @@ When the FIFO is empty, the read address isn't necessarily 0. It can be any slot
 Parameterization and Verilog syntax
 
 Don't hard-code widths. Use [Width-1:0] so the parameters actually work.
-^ is XOR. ** is the power operator.
-[0:N] has N+1 entries.
 A reg initializer in a declaration has to be a constant. A wire declared with = is a continuous connection.
 A wire can't be assigned inside an always block. Change the reg it comes from instead.
 
