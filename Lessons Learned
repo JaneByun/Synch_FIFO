@@ -1,2 +1,22 @@
 Lessons learned
 - when declaring parameters with data buses, the word "parameter" is case-sensitive and needs to be all lowercase
+- Both wire and reg can be single-bit or multi-bit vectors 
+  - wire: a physical connection with no memory; it must be continuously driven by a source
+    - driven by an assign statement
+    - connected to a module's input port
+    - connected to a sub-module's output port
+  - reg: a variable that holds its value until the next procedural assignment
+    - assigned inside an always block
+    - assigned inside an initial block
+- reg [Depth-1:0] fifo [0:Depth-1] 
+  - declares a 2D memory array; an array of Depth elements whre each element is Depth bits wide
+  - as in an array of 8 elements that are 8 bits apart
+  - [Depth-1:0]: data width; how many bits each individual word holds
+  - [0:Depth-1]: array depth; how many total entries (words) exist in the memory
+- $clog2(Depth): built-in Verilog system function that returns the ceiling of log base 2 of Depth; calculates the minimum number of bits required to represent Depth amount of unique addresses
+  - depth = 8. so @clog2(8) = 3 as 2^3 = 8
+-Depth=8; ADDR_WIDTH = 3; 
+- pointer vs addresses
+  -pointers have the extra bit only to generate teh empty and full flags, which the "sliced" addresses drop the bit to actually index the memory array
+
+
